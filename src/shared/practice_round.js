@@ -66,7 +66,7 @@ export function mountPracticeRound({buildRound, submitMeta, immediateFeedback = 
 
   function capitalizationHint(task, value) {
     return task.startsSentence === true && /^[a-z]/.test(value.trim())
-      ? 'Hinweis: Am Satzanfang schreibt man groß. Dafür gibt es keinen Punktabzug.'
+      ? 'Hinweis: Am Satzanfang schreibt man groß.'
       : '';
   }
   function countAnswers() {
