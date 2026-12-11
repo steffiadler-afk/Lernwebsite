@@ -167,3 +167,6 @@
 @media(max-width:47rem){.unit-modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:32rem){.unit-modes{grid-template-columns:minmax(0,1fr)}:is(.unit-mode,.unit-modes--writing .unit-mode){min-block-size:0}.practice-toolbar{justify-content:flex-start}}
 @media(prefers-reduced-motion:reduce){.unit-mode{transition:none;transform:none!important}}
+
+.practice-shell .practice-capitalization{color:#513184;background:#f0e9ff;border-left:4px solid #8050b7;border-radius:8px;padding:.7rem .85rem;font-weight:650;font-size:.95rem;margin:.75rem 0}
+[data-mode="dark"] .practice-shell .practice-capitalization{color:#eadcff;background:#39284f;border-left-color:#c49bea}

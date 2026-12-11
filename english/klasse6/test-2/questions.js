@@ -5,7 +5,7 @@ const gapSynonyms={"litter":["trash","rubbish","garbage","waste"],"torch":["flas
 const norm=s=>s.normalize('NFKC').trim().toLowerCase().replace(/[‘’]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 function written(prompt,answer,instruction,hint='',extra=[]){
  const answers=[answer,...extra].map(norm);
- return {type:'text',prompt,answer,instruction,hint,promptLang:'en',answerLang:'en',accept:value=>answers.includes(norm(value))};
+ return {type:'text',prompt,answer,instruction,hint,startsSentence:!prompt.includes('___') && /^[A-Z]/.test(answer),promptLang:'en',answerLang:'en',accept:value=>answers.includes(norm(value))};
 }
 const futureRows=[
 ['Tom ___ his grandma tomorrow. (visit)','will visit',"'ll visit"],

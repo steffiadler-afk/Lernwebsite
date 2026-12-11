@@ -44,6 +44,7 @@ export function mountPracticeRound({buildRound, submitMeta, immediateFeedback = 
       <h2 id="resultTitle">Dein Ergebnis</h2>
       <div class="practice-scoreline"><span id="score">0</span> von <span id="total">0</span> <span id="pointsLabel">Punkten</span></div>
       <p id="resultMessage"></p>
+      <div id="capitalizationNotes"></div>
       <details id="practiceReview" class="practice-review">
         <summary id="reviewTitle"></summary>
         <ul id="practiceMistakes" class="practice-mistakes"></ul>
@@ -63,6 +64,11 @@ export function mountPracticeRound({buildRound, submitMeta, immediateFeedback = 
 
   const immediateFor = task => immediateFeedback || task.immediateFeedback === true;
 
+  function capitalizationHint(task, value) {
+    return task.startsSentence === true && /^[a-z]/.test(value.trim())
+      ? 'Hinweis: Am Satzanfang schreibt man groß. Dafür gibt es keinen Punktabzug.'
+      : '';
+  }
   function countAnswers() {
     const answered = answers.filter(value => value.trim()).length;
     progress.value = answered;
@@ -157,6 +163,8 @@ export function mountPracticeRound({buildRound, submitMeta, immediateFeedback = 
         checked[current] ? '✓ Richtig!' : '✗ Leider falsch. Richtig ist: ' + (task.displayAnswer || task.answer));
       feedback.setAttribute('role', 'status');
       group.append(feedback);
+      const note = capitalizationHint(task, answers[current]);
+      if (note) group.append(element('p', 'practice-capitalization', note));
       for (const control of group.querySelectorAll('input')) control.disabled = true;
     }
     host.replaceChildren(group);
@@ -197,6 +205,12 @@ export function mountPracticeRound({buildRound, submitMeta, immediateFeedback = 
       else mistakes.push({task, given, number: i + 1});
     });
     missed = mistakes.map(item => item.task);
+    const capitalizationNotes = get('capitalizationNotes');
+    capitalizationNotes.replaceChildren();
+    tasks.forEach((task, i) => {
+      const note = capitalizationHint(task, answers[i]);
+      if (note) capitalizationNotes.append(element('p', 'practice-capitalization', 'Aufgabe ' + (i + 1) + ': ' + note));
+    });
     get('score').textContent = score;
     get('total').textContent = tasks.length;
     get('pointsLabel').textContent = tasks.length === 1 ? 'Punkt' : 'Punkten';
