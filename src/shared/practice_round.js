@@ -21,7 +21,7 @@ function element(tag, className = '', text = '') {
   return node;
 }
 
-export function mountPracticeRound({buildRound, submitMeta}) {
+export function mountPracticeRound({buildRound, submitMeta, immediateFeedback = false, showAllSolutions = false}) {
   const root = document.querySelector('#practiceRound');
   root.innerHTML = `
     <form id="practiceForm" class="practice-stage">
@@ -58,7 +58,10 @@ export function mountPracticeRound({buildRound, submitMeta}) {
   const form = get('practiceForm'), host = get('practiceQuestion'), result = get('result');
   const previous = get('previousTask'), next = get('nextTask'), confirm = get('practiceConfirm');
   const progress = get('practiceProgress'), review = get('practiceReview'), submitBox = get('submitBox');
-  let tasks, answers, current, redo, missed;
+  let tasks, answers, current, redo, missed, checked;
+  const correctAnswer = (task, value) => value.trim() !== '' && (task.accept ? task.accept(value.trim()) : value.trim() === task.answer);
+
+  const immediateFor = task => immediateFeedback || task.immediateFeedback === true;
 
   function countAnswers() {
     const answered = answers.filter(value => value.trim()).length;
@@ -149,10 +152,17 @@ export function mountPracticeRound({buildRound, submitMeta}) {
       group.append(field);
     }
 
+    if (immediateFor(tasks[current]) && checked[current] !== null) {
+      const feedback = element('p', checked[current] ? 'good' : 'bad',
+        checked[current] ? '✓ Richtig!' : '✗ Leider falsch. Richtig ist: ' + (task.displayAnswer || task.answer));
+      feedback.setAttribute('role', 'status');
+      group.append(feedback);
+      for (const control of group.querySelectorAll('input')) control.disabled = true;
+    }
     host.replaceChildren(group);
     get('taskNumber').textContent = 'Aufgabe ' + (current + 1) + ' von ' + tasks.length;
     previous.disabled = current === 0;
-    next.textContent = current === tasks.length - 1 ? 'Auswerten' : 'Weiter →';
+    next.textContent = immediateFor(tasks[current]) && checked[current] === null ? 'Antwort prüfen' : current === tasks.length - 1 ? 'Auswerten' : 'Weiter →';
     hideConfirmation();
     countAnswers();
     if (moveFocus) {
@@ -164,6 +174,7 @@ export function mountPracticeRound({buildRound, submitMeta}) {
   function begin(nextTasks, moveFocus = false, isRedo = false) {
     tasks = nextTasks;
     answers = Array(tasks.length).fill('');
+    checked = Array(tasks.length).fill(null);
     current = 0;
     redo = isRedo;
     missed = [];
@@ -194,27 +205,29 @@ export function mountPracticeRound({buildRound, submitMeta}) {
       !mistakes.length ? 'Alles richtig – gut gemacht!' :
       'Schau dir die Lösungen an und übe die offenen oder falschen Antworten noch einmal.'
     );
-    review.hidden = !mistakes.length;
-    review.open = !!mistakes.length;
-    get('reviewTitle').textContent = mistakes.length === 1 ? '1 Aufgabe zum Nachüben' : mistakes.length + ' Aufgaben zum Nachüben';
+    review.hidden = !showAllSolutions && !mistakes.length;
+    review.open = showAllSolutions || !!mistakes.length;
+    get('reviewTitle').textContent = showAllSolutions ? 'Alle Lösungen – weitere gültige Antworten in Klammern' : mistakes.length === 1 ? '1 Aufgabe zum Nachüben' : mistakes.length + ' Aufgaben zum Nachüben';
     const list = get('practiceMistakes');
     list.replaceChildren();
-    for (const {task, given, number} of mistakes) {
+    const solutions = showAllSolutions ? tasks.map((task,i)=>({task,given:answers[i].trim(),number:i+1})) : mistakes;
+    for (const {task, given, number} of solutions) {
       const item = element('li');
       const heading = element('strong', '', number + '. ' + task.prompt);
       const entered = element('p', '', given ? 'Deine Antwort: ' + given : 'Keine Antwort gegeben');
       const expected = element('p');
-      const answer = element('strong', '', task.answer);
+      const answer = element('strong', '', task.displayAnswer || task.answer);
       if (task.answerLang) answer.lang = task.answerLang;
       expected.append(document.createTextNode('Richtig: '), answer);
       if (task.promptLang) heading.lang = task.promptLang;
       item.append(heading);
+      if (showAllSolutions) item.append(element('p', correctAnswer(task,given)?'good':'bad', correctAnswer(task,given)?'✓ Richtig':'✗ Nicht richtig'));
       if (task.hint) item.append(element('p', '', task.hint));
       item.append(entered, expected);
       list.append(item);
     }
     result.dataset.details = JSON.stringify(mistakes.map(({task,given}) => ({
-      question: task.instruction + ' ' + task.prompt + (task.hint ? ' (' + task.hint + ')' : ''), given, answer: task.answer, correct: false
+      question: task.instruction + ' ' + task.prompt + (task.hint ? ' (' + task.hint + ')' : ''), given, answer: task.displayAnswer || task.answer, correct: false
     })));
     get('redoMissed').hidden = !mistakes.length;
     if (submitMeta && !redo) {
@@ -236,6 +249,20 @@ export function mountPracticeRound({buildRound, submitMeta}) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (form.hidden) return;
+    if (immediateFor(tasks[current]) && checked[current] === null) {
+      if (!answers[current].trim()) {
+        if (!host.querySelector('[data-answer-required]')) {
+          const note = element('p', 'bad', 'Bitte gib zuerst eine Antwort ein.');
+          note.setAttribute('data-answer-required', '');
+          note.setAttribute('role', 'status');
+          host.append(note);
+        }
+        return;
+      }
+      checked[current] = correctAnswer(tasks[current], answers[current]);
+      showQuestion();
+      return;
+    }
     if (current < tasks.length - 1) {
       current++;
       showQuestion(true);

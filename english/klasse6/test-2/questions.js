@@ -1,5 +1,7 @@
 import {shuffle,choiceOptions} from '../../../src/shared/practice_round.js';
 import {words} from './vocabulary.js';
+const vocabularySynonyms={"litter":["trash","rubbish","garbage","waste"],"torch":["flashlight"],"swimming costume":["swimsuit","bathing suit"],"swimming trunks":["swim trunks","swim shorts"],"forest":["wood","woods"],"get to":["reach","arrive at"],"definitely":["certainly","for sure"],"penknife":["pocketknife","pocket knife"],"beautiful":["lovely","gorgeous"],"probably":["likely"],"equipment":["gear"],"look after":["take care of","care for"],"sure":["certain"],"along the path":["along the trail"],"past the wood":["past the forest","past the woods"],"quite":["rather","fairly"],"charge":["recharge"],"mean":["signify"],"ghost":["spirit","spectre","specter"],"scary":["frightening","creepy","spooky"],"strange":["odd","weird","unusual"],"many years ago":["a long time ago"],"cry":["weep"],"until":["till"],"brave":["courageous","bold"],"the next day":["the following day"],"the next morning":["the following morning"],"crazy":["mad"],"ill":["sick","unwell"],"knock at":["knock on"],"turn to":["turn into","become"],"leaflet":["flyer","flier","information sheet"],"pigeon":["dove"],"coast":["coastline","seashore"],"field":["meadow","pasture"],"road":["street"],"hat":["cap"],"just":["only","merely","simply"],"private":["personal"],"be cold":["feel cold"],"feed":["nourish"],"rule":["regulation"],"not until":["not till"]};
+const gapSynonyms={"litter":["trash","rubbish","garbage","waste"],"torch":["flashlight"],"forest":["wood","woods"],"leaflet":["flyer","flier","sheet"],"charge":["recharge"],"look after":["take care of","care for"],"scary":["frightening","creepy","spooky"],"brave":["courageous","bold"],"knock at":["knock on"],"ill":["sick","unwell"],"the next day":["the following day","tomorrow"],"pigeon":["dove"]};
 const norm=s=>s.normalize('NFKC').trim().toLowerCase().replace(/[‘’]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 function written(prompt,answer,instruction,hint='',extra=[]){
  const answers=[answer,...extra].map(norm);
@@ -51,6 +53,14 @@ const possessiveRows=[
 ['You have your camera. I have ___.','mine'],
 ['Lucy has her torch. Jack has ___.','his']
 ];
+possessiveRows.push(
+ ['These shoes belong to me. They are ___.','mine'],
+ ['This bike belongs to you. It is ___.','yours'],
+ ['This coat belongs to Leo. It is ___.','his'],
+ ['These boots belong to Sara. They are ___.','hers'],
+ ['These books belong to us. They are ___.','ours'],
+ ['This room belongs to the boys. It is ___.','theirs']
+);
 const gaps=[
 ['The water flows over the rocks and down into the river. We can see a ___.','waterfall','Wasserfall'],
 ['We need a ___ to find the way.','map','Landkarte'],
@@ -77,9 +87,23 @@ const gaps=[
 ['I can’t come today, but I can come ___.','the next day','am nächsten Tag'],
 ['I feel very cold. I think I am ___.','ill','krank']
 ];
-function translations(n){return shuffle(words).slice(0,n).map(w=>({...written(w.de,w.en,'Übersetze ins Englische.','',w.en==='swimming costume'?['swimsuit']:[]),promptLang:'de'}));}
-function cloze(n){return shuffle(gaps).slice(0,n).map(([p,a,h])=>written(p,a,'Schreibe nur die fehlende Vokabel.','Deutscher Hinweis: '+h));}
+function vocabularyTask(prompt,answer,instruction,hint='',extra=[]){
+ const options=[...new Set(extra)];
+ const task=written(prompt,answer,instruction,hint,options);
+ task.displayAnswer=answer+(options.length?' ('+options.join(', ')+')':'');
+ return task;
+}
+function translations(n){return shuffle(words).slice(0,n).map(w=>({...vocabularyTask(w.de,w.en,'Übersetze ins Englische.','',vocabularySynonyms[w.en]||[]),promptLang:'de'}));}
+function cloze(n){return shuffle(gaps).slice(0,n).map(([p,a,h])=>vocabularyTask(p,a,'Schreibe nur die fehlende Vokabel.','Deutscher Hinweis: '+h,gapSynonyms[a]||[]));}
+function mixedRound(index){
+ const grammar=futureRows.slice(index*8,index*8+8).map(([p,a,...alt])=>({...written(p,a,'Ergänze das Will-Future oder schreibe den geforderten Satz.','',alt),immediateFeedback:true}));
+ const pronouns=possessiveRows.slice(index*8,index*8+8).map(([p,a])=>({...written(p,a,'Ergänze das passende Possessivpronomen.'),immediateFeedback:true}));
+ const vocabulary=words.slice(index*4,index*4+4).map(w=>({...vocabularyTask(w.de,w.en,'Übersetze ins Englische.','',vocabularySynonyms[w.en]||[]),promptLang:'de'}));
+ const sentences=gaps.slice(index*4,index*4+4).map(([p,a,h])=>vocabularyTask(p,a,'Schreibe nur die fehlende Vokabel.','Deutscher Hinweis: '+h,gapSynonyms[a]||[]));
+ return shuffle([...grammar,...pronouns,...vocabulary,...sentences]);
+}
 export function build(mode){
+ if(/^mixed-[abc]$/.test(mode))return mixedRound(mode.charCodeAt(6)-97);
  if(mode==='future')return shuffle(futureRows).slice(0,12).map(([p,a,...alt])=>written(p,a,'Ergänze das Will-Future oder schreibe den geforderten Satz.','',alt));
  if(mode==='pronouns')return shuffle(possessiveRows).slice(0,12).map(([p,a])=>written(p,a,'Ergänze das passende Possessivpronomen: mine, yours, his, hers, ours oder theirs.'));
  if(mode==='write')return translations(16);
